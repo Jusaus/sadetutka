@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>Finland Rain Forecast</title>
+  <style>
+    html, body { margin:0; padding:0; height:100%; width:100%; overflow:hidden; background:#000; }
+    #windy { width:100%; height:100%; }
+
+    /* Jätä näkyviin: aikapalkki + sade-legendan skaala; piilota muu UI */
+    #windy #progress-bar { display:block !important; }
+    #windy #scale        { display:block !important; }
+    #windy #rhpane, #windy .rhpane,
+    #windy #logo-wrapper, #windy .toolbar, #windy #menu-btn,
+    #windy #search, #windy #share-menu, #windy .top,
+    #windy .leaflet-control-zoom, #windy .leaflet-control-attribution,
+    #windy #bottom > :not(#progress-bar):not(#scale) { display:none !important; }
+
+    /* Vianetsintäviesti */
+    #status {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      color: #fff; font: 16px/1.4 system-ui, Arial, sans-serif; background: #000;
+    }
+    #status.ok { display:none; }
+    #status .box { max-width: 820px; padding: 24px; background: rgba(0,0,0,.6); border: 1px solid #444; border-radius: 8px; }
+    #status code { color: #9fe; }
+  </style>
+
+  <!-- Lataa libBoot synkronisesti OIKEASTA polusta (ei async, ei defer) -->
+  <script src="https://api.windy.com/assets/map-forecast/libBoot.js"></script>
+</head>
+<body>
+  <div id="windy"></div>
+  <div id="status"><div class="box">
+    Ladataan Windyä… jos tämä jää tähän, tarkista:<br>
+    – että käytät <b>Map Forecast API</b> -avainta ja domain-rajaus sallii <code>piiraisenviherpalvelu.fi</code> sekä <code>www.piiraisenviherpalvelu.fi</code>.<br>
+    – että <b>PLUGIN_URL</b> on muotoa <code>https://windy-plugins.com/.../plugin.min.js</code>.
+  </div></div>
+
+  <script>
+    const WINDY_KEY  = 'N37iejrJRWrnci2MFRT6S6ANBaKVlRCj';  // Map Forecast API -avain
+    const PLUGIN_URL = 'https://windy-plugins.com/7320441/windy-plugin-radar-fi/0.1.4/plugin.min.js';          // julkaistu plugin.min.js
+
+    function showErr(msg) {
+      const el = document.getElementById('status');
+      el.classList.remove('ok');
+      el.innerHTML = '<div class="box"><b>Virhe:</b> '+msg+
+        '<br><br>Varmista että käytät Map Forecast API -avainta ja domain-rajaukset ovat oikein.</div>';
+      console.error('[radar.html]', msg);
+    }
+    function hideStatus(){ document.getElementById('status').classList.add('ok'); }
+
+    // Odota, että libBoot määrittelee window.windyInit
+    (function waitForWindyInit(tries=0){
+      if (typeof window.windyInit === 'function') {
+        startWindy();
+        return;
+      }
+      if (tries > 50) { showErr('windyInit puuttuu – varmista libBoot-polku ja että mitään optimointia ei ole'); return; }
+      setTimeout(() => waitForWindyInit(tries+1), 100);
+    })();
+
+    function startWindy() {
+      const options = { key: WINDY_KEY, lat: 64.5, lon: 26.0, zoom: 5, verbose: false };
+
+      let guard = setTimeout(function(){
+        showErr('Windy ei alustunut. Yleensä syy on Map Forecast API -avaimen domain-rajoitus.');
+      }, 6000);
+
+      window.windyInit(options, function onWindyReady() {
+        clearTimeout(guard);
+        hideStatus();
+
+        // Lataa julkaistu plugin vasta kun Windy on valmis
+        const ps = document.createElement('script');
+        ps.src = PLUGIN_URL;
+        ps.async = true;
+        ps.onload  = function(){ console.log('[radar.html] Plugin ladattu'); };
+        ps.onerror = function(){ showErr('Pluginin lataus epäonnistui: '+PLUGIN_URL); };
+        document.body.appendChild(ps);
+      });
+    }
+  </script>
+</body>
+</html>

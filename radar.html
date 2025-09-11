@@ -7,7 +7,6 @@
   <meta http-equiv="Expires" content="0" />
   <title>Sade-ennuste Suomi</title>
 
-  <!-- Pakolliset kirjastot -->
   <script src="https://unpkg.com/leaflet@1.4.0/dist/leaflet.js"></script>
   <script src="https://api.windy.com/assets/libBoot.js"></script>
 
@@ -15,24 +14,20 @@
     html, body { margin:0; padding:0; height:100%; width:100%; overflow:hidden; background:#000; }
     #windy { width:100%; height:100%; }
 
-    /* JÄTÄ näkyviin: aikapalkki, skaala ja Windy-logo */
+    /* Näytetään: aikapalkki, sadeskaala ja Windy-logo */
     #windy #progress-bar { display:block !important; }
     #windy #scale        { display:block !important; }
     #windy #logo-wrapper { display:block !important; }
 
-    /* Piilota muu UI */
+    /* Piilotetaan muu käyttöliittymä */
     #windy #rhpane, #windy .rhpane,
     #windy .toolbar, #windy #menu-btn,
     #windy #search, #windy #share-menu, #windy .top,
     #windy .leaflet-control-zoom, #windy .leaflet-control-attribution,
     #windy #bottom > :not(#progress-bar):not(#scale):not(#logo-wrapper) { display:none !important; }
 
-    /* Piilota hiukkaset (tuuliviivat) */
-    #windy canvas#particles { display:none !important; }
-
-    /* Latausviesti */
     #status { position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
-      color:#fff; font:16px/1.4 system-ui, Arial, sans-serif; background:#000; }
+      color:#fff; font:16px system-ui, Arial, sans-serif; background:#000; }
     #status.ok { display:none; }
   </style>
 </head>
@@ -41,15 +36,14 @@
   <div id="status">Ladataan sade-ennustetta…</div>
 
   <script>
-    const WINDY_KEY = 'N37iejrJRWrnci2MFRT6S6ANBaKVlRCj';  // ← vaihda oma API key
-    const OVERLAY   = 'rain';                     // sade-ennuste
+    const WINDY_KEY = 'N37iejrJRWrnci2MFRT6S6ANBaKVlRCj';  // vaihda oma API key
+    const OVERLAY   = 'rainAccu';                 // Map Forecast API:ssa tämä toimii
 
     // 5 vrk animaation asetukset
-    const START_H = 2;       // aloita +2 h
-    const RANGE_H = 120;     // 5 vrk
-    const STEP_MS = 3600e3;  // 1 h
-    const TICK_MS = 400;     // 400 ms per frame
-
+    const START_H = 2;
+    const RANGE_H = 120;
+    const STEP_MS = 3600e3;
+    const TICK_MS = 400;
     const alignToHour = (ms)=> Math.round(ms/STEP_MS)*STEP_MS;
 
     window.windyInit({ key: WINDY_KEY, lat:64.5, lon:26.0, zoom:5 }, function (windyAPI) {
@@ -57,18 +51,16 @@
 
       document.getElementById('status').classList.add('ok');
 
-      // Asetukset
       try { store.set('lang','fi'); store.set('hourFormat','24h'); } catch(e){}
 
-      // Näytetään sateen overlay
+      // Asetetaan overlay oikein
       store.set('overlay', OVERLAY);
 
       // Looppi
-      let now    = Date.now();
-      let start  = alignToHour(now + START_H*3600e3);
-      let end    = start + RANGE_H*3600e3;
-      let step   = STEP_MS;
-      let cur    = start;
+      let now   = Date.now();
+      let start = alignToHour(now + START_H*3600e3);
+      let end   = start + RANGE_H*3600e3;
+      let cur   = start;
 
       function render(ts){
         if (ts > end) ts = start;
@@ -77,7 +69,7 @@
       }
 
       render(cur);
-      setInterval(()=>render(cur + step), TICK_MS);
+      setInterval(()=>render(cur + STEP_MS), TICK_MS);
     });
   </script>
 </body>

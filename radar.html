@@ -6,13 +6,21 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>Finland Rain Forecast</title>
+
+  <!-- 1) Leaflet (Windyn libBoot tarvitsee tämän) -->
+  <script src="https://unpkg.com/leaflet@1.4.0/dist/leaflet.js"></script>
+  <!-- 2) Windy Map Forecast -kirjasto -->
+  <script src="https://api.windy.com/assets/libBoot.js"></script>
+
   <style>
     html, body { margin:0; padding:0; height:100%; width:100%; overflow:hidden; background:#000; }
     #windy { width:100%; height:100%; }
 
-    /* Jätä näkyviin: aikapalkki + sade-legendan skaala; piilota muu UI */
+    /* JÄTÄ NÄKYVIIN aikapalkki + sade-legendan skaala */
     #windy #progress-bar { display:block !important; }
     #windy #scale        { display:block !important; }
+
+    /* Piilota muu krääsä */
     #windy #rhpane, #windy .rhpane,
     #windy #logo-wrapper, #windy .toolbar, #windy #menu-btn,
     #windy #search, #windy #share-menu, #windy .top,
@@ -21,51 +29,47 @@
 
     /* Vianetsintäviesti */
     #status {
-      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-      color: #fff; font: 16px/1.4 system-ui, Arial, sans-serif; background: #000;
+      position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+      color:#fff; font:16px/1.4 system-ui, Arial, sans-serif; background:#000;
     }
     #status.ok { display:none; }
-    #status .box { max-width: 820px; padding: 24px; background: rgba(0,0,0,.6); border: 1px solid #444; border-radius: 8px; }
+    #status .box { max-width:820px; padding:24px; background:rgba(0,0,0,.6); border:1px solid #444; border-radius:8px; }
   </style>
-
-  <!-- 1) Leaflet 1.4.0 (vaaditaan libBootin alle) -->
-  <script src="https://unpkg.com/leaflet@1.4.0/dist/leaflet.js"></script>
-
-  <!-- 2) Windyn Map Forecast -kirjasto -->
-  <script src="https://api.windy.com/assets/map-forecast/libBoot.js"></script>
 </head>
 <body>
   <div id="windy"></div>
-  <div id="status"><div class="box">Ladataan Windyä…</div></div>
+  <div id="status"><div class="box">Ladataan sade-ennustetta…</div></div>
 
   <script>
-    const WINDY_KEY = 'N37iejrJRWrnci2MFRT6S6ANBaKVlRCj';  // Map Forecast API -avain
+    // *** LAITA TÄHÄN OMA Map Forecast API -AVAIMESI ***
+    const WINDY_KEY = 'N37iejrJRWrnci2MFRT6S6ANBaKVlRCj';
 
-    // Suomi – rajaus/aloitus
+    // Suomi
     const FIN_BBOX = [19.0, 59.3, 32.2, 70.3]; // [W,S,E,N]
 
-    // Animaatioasetukset (ICON-EU)
-    const PRODUCT   = 'iconEu';
-    const START_H   = 2;     // aloita +2 h tulevaisuudesta
-    const RANGE_H   = 120;   // 5 vrk
-    const STEP_MIN  = 60;    // 1 h askeleet
-    const TICK_MS   = 400;   // nopeus
-    const REFRESH_MS = 10 * 60 * 1000; // siirrä silmukan ankkuria ajan mukana
+    // Animaatio (ICON-EU)
+    const PRODUCT   = 'iconEu'; // pysytään ICON-EU:ssa
+    const START_H   = 2;        // aloita +2 h tulevaisuudesta
+    const RANGE_H   = 120;      // 5 vrk
+    const STEP_MIN  = 60;       // 1 h askeleet
+    const TICK_MS   = 400;      // nopeus
+    const REFRESH_MS = 10 * 60 * 1000; // ankkurin siirto ajan mukana
 
     function hideStatus(){ document.getElementById('status').classList.add('ok'); }
     function showErr(msg){
       const el=document.getElementById('status'); el.classList.remove('ok');
-      el.innerHTML = '<div class="box"><b>Virhe:</b> '+msg+'</div>'; console.error(msg);
+      el.innerHTML='<div class="box"><b>Virhe:</b> '+msg+'</div>'; console.error(msg);
     }
+    const alignToStep = (ms, stepMin) => {
+      const s = stepMin*60*1000; return Math.round(ms/s)*s;
+    };
 
-    function alignToStep(ms, stepMin){ const s=stepMin*60*1000; return Math.round(ms/s)*s; }
-
-    // 3) Alusta Windy
+    // Alusta Windy
     (function start(){
-      if (typeof window.windyInit !== 'function') { showErr('windyInit puuttuu – tarkista Leaflet & libBoot -skriptit'); return; }
+      if (typeof window.windyInit !== 'function') { showErr('windyInit puuttuu – tarkista libBoot'); return; }
 
-      const options = { key: WINDY_KEY, lat: 64.5, lon: 26.0, zoom: 5, verbose: false };
-      let guard = setTimeout(() => showErr('Windy ei alustunut – tarkista API key & domain restrictions'), 6000);
+      const options = { key: WINDY_KEY, lat:64.5, lon:26.0, zoom:5, verbose:false };
+      let guard = setTimeout(()=>showErr('Windy ei alustunut – tarkista API key & domain restrictions'), 6000);
 
       window.windyInit(options, function onReady(windyAPI){
         clearTimeout(guard); hideStatus();
@@ -74,16 +78,19 @@
 
         // Perusasetukset
         try { store.set('lang','fi'); store.set('hourFormat','24h'); } catch(e){}
-        try { store.set('particlesAnim', false); store.set('animation', false); } catch(e){}
+        try { store.set('particlesAnim', false); /* tuulihiukkaset pois */ } catch(e){}
+        try { store.set('animation', false); /* ei Windyn omaa playta */ } catch(e){}
+
+        // Valitse Sade-ennuste + ICON-EU
         store.set('overlay', 'rain');
         store.set('product', PRODUCT);
         store.set('preferredProduct', PRODUCT);
 
         // Rajaa Suomeen
         try {
-          const sw = [FIN_BBOX[1], FIN_BBOX[0]], ne = [FIN_BBOX[3], FIN_BBOX[2]];
-          map.fitBounds(L.latLngBounds([sw, ne]), { padding: [20,20] });
-        } catch(e){ map.setView([64.5, 26.0], 5); }
+          const sw=[FIN_BBOX[1],FIN_BBOX[0]], ne=[FIN_BBOX[3],FIN_BBOX[2]];
+          map.fitBounds(L.latLngBounds([sw,ne]), { padding:[20,20] });
+        } catch(e){ map.setView([64.5,26.0],5); }
 
         // Oma “play”
         let now = Date.now();
@@ -98,10 +105,10 @@
         }
 
         render(current);
-        const timer = setInterval(() => render(current + STEP_MIN*60*1000), TICK_MS);
+        const timer = setInterval(()=>render(current + STEP_MIN*60*1000), TICK_MS);
 
         // Pidä looppi kiinni nykyhetkessä
-        const refresher = setInterval(() => {
+        const refresher = setInterval(()=>{
           now = Date.now();
           const newStart = alignToStep(now + START_H*3600*1000, STEP_MIN);
           if (newStart > startTs) {
@@ -112,10 +119,11 @@
           }
         }, REFRESH_MS);
 
-        window.addEventListener('unload', () => { clearInterval(timer); clearInterval(refresher); });
+        window.addEventListener('unload', ()=>{
+          clearInterval(timer); clearInterval(refresher);
+        });
       });
     })();
   </script>
 </body>
 </html>
-

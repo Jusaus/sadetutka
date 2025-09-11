@@ -7,9 +7,9 @@
   <meta http-equiv="Expires" content="0" />
   <title>Finland Rain Forecast</title>
 
-  <!-- 1) Leaflet (Windyn libBoot tarvitsee tämän) -->
+  <!-- 1) Leaflet Windyn pohjaksi -->
   <script src="https://unpkg.com/leaflet@1.4.0/dist/leaflet.js"></script>
-  <!-- 2) Windy Map Forecast -kirjasto -->
+  <!-- 2) Windy Map Forecast -->
   <script src="https://api.windy.com/assets/libBoot.js"></script>
 
   <style>
@@ -48,49 +48,51 @@
     const FIN_BBOX = [19.0, 59.3, 32.2, 70.3]; // [W,S,E,N]
 
     // Animaatio (ICON-EU)
-    const PRODUCT   = 'iconEu'; // pysytään ICON-EU:ssa
-    const START_H   = 2;        // aloita +2 h tulevaisuudesta
-    const RANGE_H   = 120;      // 5 vrk
-    const STEP_MIN  = 60;       // 1 h askeleet
-    const TICK_MS   = 400;      // nopeus
+    const PRODUCT    = 'iconEu';
+    const START_H    = 2;        // aloita +2 h tulevaisuudesta
+    const RANGE_H    = 120;      // 5 vrk
+    const STEP_MIN   = 60;       // 1 h askeleet
+    const TICK_MS    = 400;      // nopeus
     const REFRESH_MS = 10 * 60 * 1000; // ankkurin siirto ajan mukana
 
-    function hideStatus(){ document.getElementById('status').classList.add('ok'); }
-    function showErr(msg){
-      const el=document.getElementById('status'); el.classList.remove('ok');
-      el.innerHTML='<div class="box"><b>Virhe:</b> '+msg+'</div>'; console.error(msg);
-    }
+    const wait = (ms)=>new Promise(r=>setTimeout(r,ms));
     const alignToStep = (ms, stepMin) => {
       const s = stepMin*60*1000; return Math.round(ms/s)*s;
     };
+    const hideStatus = ()=> document.getElementById('status').classList.add('ok');
+    const showErr = (msg)=>{ const el=document.getElementById('status'); el.classList.remove('ok'); el.innerHTML='<div class="box"><b>Virhe:</b> '+msg+'</div>'; console.error(msg); };
 
-    // Alusta Windy
-    (function start(){
+    (async function boot(){
       if (typeof window.windyInit !== 'function') { showErr('windyInit puuttuu – tarkista libBoot'); return; }
 
       const options = { key: WINDY_KEY, lat:64.5, lon:26.0, zoom:5, verbose:false };
       let guard = setTimeout(()=>showErr('Windy ei alustunut – tarkista API key & domain restrictions'), 6000);
 
-      window.windyInit(options, function onReady(windyAPI){
+      window.windyInit(options, async function onReady(windyAPI){
         clearTimeout(guard); hideStatus();
 
         const { map, store } = windyAPI;
 
         // Perusasetukset
         try { store.set('lang','fi'); store.set('hourFormat','24h'); } catch(e){}
-        try { store.set('particlesAnim', false); /* tuulihiukkaset pois */ } catch(e){}
-        try { store.set('animation', false); /* ei Windyn omaa playta */ } catch(e){}
-
-        // Valitse Sade-ennuste + ICON-EU
-        store.set('overlay', 'rain');
-        store.set('product', PRODUCT);
-        store.set('preferredProduct', PRODUCT);
+        try { store.set('particlesAnim', false); store.set('animation', false); } catch(e){}
 
         // Rajaa Suomeen
         try {
           const sw=[FIN_BBOX[1],FIN_BBOX[0]], ne=[FIN_BBOX[3],FIN_BBOX[2]];
           map.fitBounds(L.latLngBounds([sw,ne]), { padding:[20,20] });
         } catch(e){ map.setView([64.5,26.0],5); }
+
+        // *** Vaihda varmuudella SATEESEEN ***
+        store.set('overlay', 'rain');
+        store.set('product', PRODUCT);
+        store.set('preferredProduct', PRODUCT);
+        store.set('particlesAnim', false); // sammuta tuuli-hiukkaset
+
+        // Pieni tuplanykäisy varmistukseksi, että tuuli ei jää näkyviin
+        await wait(250);
+        store.set('overlay', 'rain');
+        store.set('particlesAnim', false);
 
         // Oma “play”
         let now = Date.now();
@@ -119,6 +121,7 @@
           }
         }, REFRESH_MS);
 
+        // siivous
         window.addEventListener('unload', ()=>{
           clearInterval(timer); clearInterval(refresher);
         });

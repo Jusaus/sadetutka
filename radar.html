@@ -7,31 +7,32 @@
   <meta http-equiv="Expires" content="0" />
   <title>Sade-ennuste Suomi</title>
 
-  <!-- 1) Leaflet Windyn pohjaksi -->
+  <!-- Pakolliset kirjastot -->
   <script src="https://unpkg.com/leaflet@1.4.0/dist/leaflet.js"></script>
-  <!-- 2) Windy Map Forecast -->
   <script src="https://api.windy.com/assets/libBoot.js"></script>
 
   <style>
     html, body { margin:0; padding:0; height:100%; width:100%; overflow:hidden; background:#000; }
     #windy { width:100%; height:100%; }
 
-    /* JÄTÄ NÄKYVIIN aikapalkki + legendan skaala + Windy-logo */
+    /* Pidä näkyvissä aikapalkki, sadeskaala ja Windy-logo (ehtojen mukaisesti) */
     #windy #progress-bar { display:block !important; }
     #windy #scale        { display:block !important; }
     #windy #logo-wrapper { display:block !important; }
 
-    /* Piilota muu krääsä */
+    /* Piilota muu käyttöliittymä */
     #windy #rhpane, #windy .rhpane,
     #windy .toolbar, #windy #menu-btn,
     #windy #search, #windy #share-menu, #windy .top,
     #windy .leaflet-control-zoom, #windy .leaflet-control-attribution,
     #windy #bottom > :not(#progress-bar):not(#scale):not(#logo-wrapper) { display:none !important; }
 
-    #status {
-      position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
-      color:#fff; font:16px/1.4 system-ui, Arial, sans-serif; background:#000;
-    }
+    /* Piilota mahdolliset hiukkaset (tuuliviivat) */
+    #windy canvas#particles { display:none !important; }
+
+    /* Latausviesti */
+    #status { position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+      color:#fff; font:16px/1.4 system-ui, Arial, sans-serif; background:#000; }
     #status.ok { display:none; }
   </style>
 </head>
@@ -40,34 +41,44 @@
   <div id="status">Ladataan sade-ennustetta…</div>
 
   <script>
-    const WINDY_KEY = 'N37iejrJRWrnci2MFRT6S6ANBaKVlRCj';   // <-- vaihda oma avain tähän
-    const PRODUCT   = 'iconEu';
+    const WINDY_KEY = 'N37iejrJRWrnci2MFRT6S6ANBaKVlRCj';  // Map Forecast API -avain
+    const OVERLAY   = 'rain, thunder';            // Map Forecast API:n sateen nimi
+    const MODEL     = 'iconEu';                   // mallin avain Map Forecast API:ssa
 
-    window.windyInit({ key: WINDY_KEY, lat:64.5, lon:26.0, zoom:5 }, function(windyAPI){
-      const { map, store } = windyAPI;
+    // 5 vrk animaatio ICON-EU:lla
+    const START_H = 2;           // aloita +2 h tulevaisuudesta
+    const RANGE_H = 120;         // 5 vrk
+    const STEP_MS = 3600e3;      // 1 h askeleet
+    const TICK_MS = 400;         // ruudunvaihdon nopeus
 
-      document.getElementById('status').classList.add('ok'); // piilota latausviesti
+    const alignToHour = (ms)=> Math.round(ms/STEP_MS)*STEP_MS;
 
-      store.set('lang','fi');
-      store.set('overlay','rain');
-      store.set('product', PRODUCT);
-      store.set('particlesAnim', false); // ei tuuli-hiukkasia
+    window.windyInit({ key: WINDY_KEY, lat:64.5, lon:26.0, zoom:5 }, function (windyAPI) {
+      const { store } = windyAPI;
 
-      // 5 vrk looppi, 1 h askeleet
+      document.getElementById('status').classList.add('ok');
+
+      // Kieli ym.
+      try { store.set('lang','fi'); store.set('hourFormat','24h'); } catch(e){}
+
+      // *** TÄRKEÄT: overlay + malli Map Forecast API:ssa ***
+      store.set('overlay', OVERLAY);
+      store.set('model',   MODEL);
+
+      // Oma “play” aikajanalle
       let now    = Date.now();
-      let start  = Math.round((now+2*3600e3)/(3600e3))*3600e3; // +2h
-      let end    = start + 120*3600e3; // 5 vrk
-      let step   = 3600e3;
+      let start  = alignToHour(now + START_H*3600e3);
+      let end    = start + RANGE_H*3600e3;
       let cur    = start;
 
       function render(ts){
-        if(ts > end) ts = start;
+        if (ts > end) ts = start;
         store.set('timestamp', ts);
         cur = ts;
       }
 
       render(cur);
-      setInterval(()=>render(cur+step), 400); // 400 ms välein
+      setInterval(()=>render(cur + STEP_MS), TICK_MS);
     });
   </script>
 </body>

@@ -15,19 +15,19 @@
     html, body { margin:0; padding:0; height:100%; width:100%; overflow:hidden; background:#000; }
     #windy { width:100%; height:100%; }
 
-    /* Pidä näkyvissä aikapalkki, sadeskaala ja Windy-logo (ehtojen mukaisesti) */
+    /* JÄTÄ näkyviin: aikapalkki, skaala ja Windy-logo */
     #windy #progress-bar { display:block !important; }
     #windy #scale        { display:block !important; }
     #windy #logo-wrapper { display:block !important; }
 
-    /* Piilota muu käyttöliittymä */
+    /* Piilota muu UI */
     #windy #rhpane, #windy .rhpane,
     #windy .toolbar, #windy #menu-btn,
     #windy #search, #windy #share-menu, #windy .top,
     #windy .leaflet-control-zoom, #windy .leaflet-control-attribution,
     #windy #bottom > :not(#progress-bar):not(#scale):not(#logo-wrapper) { display:none !important; }
 
-    /* Piilota mahdolliset hiukkaset (tuuliviivat) */
+    /* Piilota hiukkaset (tuuliviivat) */
     #windy canvas#particles { display:none !important; }
 
     /* Latausviesti */
@@ -41,15 +41,14 @@
   <div id="status">Ladataan sade-ennustetta…</div>
 
   <script>
-    const WINDY_KEY = 'N37iejrJRWrnci2MFRT6S6ANBaKVlRCj';  // Map Forecast API -avain
-    const OVERLAY   = 'rain';            // Map Forecast API:n sateen nimi
-    const MODEL     = 'iconEU';                   // mallin avain Map Forecast API:ssa
+    const WINDY_KEY = 'N37iejrJRWrnci2MFRT6S6ANBaKVlRCj';  // ← vaihda oma API key
+    const OVERLAY   = 'rain';                     // sade-ennuste
 
-    // 5 vrk animaatio ICON-EU:lla
-    const START_H = 2;           // aloita +2 h tulevaisuudesta
-    const RANGE_H = 120;         // 5 vrk
-    const STEP_MS = 3600e3;      // 1 h askeleet
-    const TICK_MS = 400;         // ruudunvaihdon nopeus
+    // 5 vrk animaation asetukset
+    const START_H = 2;       // aloita +2 h
+    const RANGE_H = 120;     // 5 vrk
+    const STEP_MS = 3600e3;  // 1 h
+    const TICK_MS = 400;     // 400 ms per frame
 
     const alignToHour = (ms)=> Math.round(ms/STEP_MS)*STEP_MS;
 
@@ -58,17 +57,17 @@
 
       document.getElementById('status').classList.add('ok');
 
-      // Kieli ym.
+      // Asetukset
       try { store.set('lang','fi'); store.set('hourFormat','24h'); } catch(e){}
 
-      // *** TÄRKEÄT: overlay + malli Map Forecast API:ssa ***
+      // Näytetään sateen overlay
       store.set('overlay', OVERLAY);
-      store.set('model',   MODEL);
 
-      // Oma “play” aikajanalle
+      // Looppi
       let now    = Date.now();
       let start  = alignToHour(now + START_H*3600e3);
       let end    = start + RANGE_H*3600e3;
+      let step   = STEP_MS;
       let cur    = start;
 
       function render(ts){
@@ -78,9 +77,8 @@
       }
 
       render(cur);
-      setInterval(()=>render(cur + STEP_MS), TICK_MS);
+      setInterval(()=>render(cur + step), TICK_MS);
     });
   </script>
 </body>
 </html>
-
